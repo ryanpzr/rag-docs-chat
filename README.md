@@ -37,7 +37,8 @@ internal/document/
     list_documents/          GET /documents:  handler -> usecase
 pkg/chunker/                 text splitting with overlap
 pkg/embedder/                Embedder interface + ollama implementation
-pkg/apperrors/               errors with HTTP status, JSON error responses
+pkg/apperrors/               errors with HTTP status, error-to-response mapping
+pkg/httpjson/                JSON HTTP responses
 db/migrations/               SQL migrations
 ```
 
@@ -121,8 +122,8 @@ curl -F "file=@notes.md" http://localhost:8080/documents
 }
 ```
 
-Errors are JSON `{"error": "..."}` with status `400` (empty, not UTF-8,
-missing file), `413` (larger than `MAX_UPLOAD_BYTES`), `415` (not `.txt` or
+Errors are JSON `{"error": "..."}` with status `400` (empty, not UTF-8 or
+containing NUL bytes, invalid filename, missing file), `413` (larger than `MAX_UPLOAD_BYTES`), `415` (not `.txt` or
 `.md`) or `502` (embeddings provider unavailable).
 
 ### List documents
