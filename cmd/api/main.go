@@ -56,6 +56,10 @@ func run() error {
 		Addr:              cfg.HTTPAddr,
 		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
+		// Bounds how long a client may take to send an upload. There is no
+		// WriteTimeout because ingestion waits on the embeddings provider.
+		ReadTimeout: time.Minute,
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
@@ -77,7 +81,9 @@ func run() error {
 		slog.Info("shutting down")
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Give in-flight ingestions time to finish. One that does not finish is
+	// rolled back, so no partial document is stored.
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
 }

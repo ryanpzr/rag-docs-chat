@@ -24,7 +24,11 @@ func newServer(t *testing.T, got *[]request) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/embed", r.URL.Path)
 		var req request
-		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		// This runs on the server goroutine, where require/FailNow is unsafe.
+		if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&req)) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
 		*got = append(*got, req)
 		out := make([][]float32, len(req.Input))
 		for i, in := range req.Input {

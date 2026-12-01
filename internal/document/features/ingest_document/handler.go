@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/ryanpzr/rag-docs-chat/pkg/apperrors"
+	"github.com/ryanpzr/rag-docs-chat/pkg/httpjson"
 )
 
 // multipartOverhead leaves room for the multipart boundaries and headers on
@@ -50,5 +51,5 @@ func (h *Handler) Ingest(w http.ResponseWriter, r *http.Request) {
 		apperrors.HandleError(w, r, err)
 		return
 	}
-	apperrors.WriteJSON(w, http.StatusCreated, resp)
+	httpjson.Write(w, http.StatusCreated, resp)
 }

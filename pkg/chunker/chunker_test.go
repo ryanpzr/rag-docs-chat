@@ -73,11 +73,24 @@ func TestSplit_ConsecutiveChunksOverlap(t *testing.T) {
 
 	require.Greater(t, len(chunks), 2)
 	for i := 1; i < len(chunks); i++ {
-		prevWords := strings.Fields(chunks[i-1].Content)
-		first := strings.Fields(chunks[i].Content)[0]
-		assert.Contains(t, prevWords, first,
-			"chunk %d should start with a word from the end of chunk %d", i, i-1)
+		shared := sharedPrefixSuffix(chunks[i-1].Content, chunks[i].Content)
+		// The overlap starts at a word boundary, so it can lose up to one
+		// word (4 chars here) plus the trimmed separator.
+		assert.GreaterOrEqual(t, shared, 15-5,
+			"chunk %d should repeat the last ~15 chars of chunk %d", i, i-1)
+		assert.LessOrEqual(t, shared, 15)
 	}
+}
+
+// sharedPrefixSuffix returns the length of the longest prefix of next that is
+// also a suffix of prev.
+func sharedPrefixSuffix(prev, next string) int {
+	for k := min(len(prev), len(next)); k > 0; k-- {
+		if strings.HasSuffix(prev, next[:k]) {
+			return k
+		}
+	}
+	return 0
 }
 
 func TestSplit_NoOverlapCoversTextExactlyOnce(t *testing.T) {

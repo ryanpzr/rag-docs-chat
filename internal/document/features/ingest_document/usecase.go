@@ -1,6 +1,7 @@
 package ingestdocument
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -35,6 +36,9 @@ func (u *usecase) Ingest(ctx context.Context, in IngestInput) (DocumentResponse,
 	if filename == "" || filename == "." || filename == string(filepath.Separator) {
 		return DocumentResponse{}, apperrors.NewBadRequest("filename is required")
 	}
+	if !utf8.ValidString(filename) || strings.ContainsRune(filename, 0) {
+		return DocumentResponse{}, apperrors.NewBadRequest("filename must be valid UTF-8 text")
+	}
 	ext := strings.ToLower(filepath.Ext(filename))
 	if !allowedExtensions[ext] {
 		return DocumentResponse{}, apperrors.NewUnsupportedMediaType("only .txt and .md files are supported")
@@ -43,7 +47,9 @@ func (u *usecase) Ingest(ctx context.Context, in IngestInput) (DocumentResponse,
 		return DocumentResponse{}, apperrors.NewPayloadTooLarge(
 			fmt.Sprintf("file is larger than the %d bytes limit", u.maxUploadBytes))
 	}
-	if !utf8.Valid(in.Content) {
+	// Postgres TEXT cannot store NUL bytes. They are valid UTF-8, so check
+	// them explicitly; a UTF-16 file without BOM is a common source.
+	if !utf8.Valid(in.Content) || bytes.IndexByte(in.Content, 0) >= 0 {
 		return DocumentResponse{}, apperrors.NewBadRequest("file must be UTF-8 text")
 	}
 

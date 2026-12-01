@@ -50,6 +50,11 @@ func Load() (Config, error) {
 	if cfg.MaxUploadBytes <= 0 {
 		errs = append(errs, errors.New("MAX_UPLOAD_BYTES must be positive"))
 	}
+	if cfg.ChunkSize <= 0 {
+		errs = append(errs, errors.New("CHUNK_SIZE must be positive"))
+	} else if cfg.ChunkOverlap < 0 || cfg.ChunkOverlap >= cfg.ChunkSize {
+		errs = append(errs, errors.New("CHUNK_OVERLAP must be at least 0 and smaller than CHUNK_SIZE"))
+	}
 	if cfg.EmbeddingsDimensions <= 0 {
 		errs = append(errs, errors.New("EMBEDDINGS_DIMENSIONS must be positive"))
 	}

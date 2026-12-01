@@ -146,6 +146,9 @@ func TestIngest_ValidationErrors(t *testing.T) {
 		{"no extension", "README", []byte("text"), http.StatusUnsupportedMediaType},
 		{"too large", "big.txt", []byte(strings.Repeat("a", 1025)), http.StatusRequestEntityTooLarge},
 		{"invalid UTF-8", "bin.txt", []byte{0xff, 0xfe, 0x00, 0x01}, http.StatusBadRequest},
+		{"NUL bytes (UTF-16 without BOM)", "utf16.txt", []byte("h\x00i\x00"), http.StatusBadRequest},
+		{"NUL in filename", "a\x00b.txt", []byte("text"), http.StatusBadRequest},
+		{"invalid UTF-8 filename", "\xff.txt", []byte("text"), http.StatusBadRequest},
 		{"empty", "empty.txt", []byte(""), http.StatusBadRequest},
 		{"whitespace only", "blank.md", []byte(" \n\t\n "), http.StatusBadRequest},
 	}

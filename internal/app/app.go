@@ -14,10 +14,10 @@ import (
 	ingestdocument "github.com/ryanpzr/rag-docs-chat/internal/document/features/ingest_document"
 	listdocuments "github.com/ryanpzr/rag-docs-chat/internal/document/features/list_documents"
 	"github.com/ryanpzr/rag-docs-chat/internal/document/shared"
-	"github.com/ryanpzr/rag-docs-chat/pkg/apperrors"
 	"github.com/ryanpzr/rag-docs-chat/pkg/chunker"
 	"github.com/ryanpzr/rag-docs-chat/pkg/embedder"
 	"github.com/ryanpzr/rag-docs-chat/pkg/embedder/ollama"
+	"github.com/ryanpzr/rag-docs-chat/pkg/httpjson"
 )
 
 // OpenPool connects to Postgres and registers the pgvector types on every
@@ -36,7 +36,8 @@ func OpenPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	}
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("connect to database: %w", err)
+		// RegisterTypes fails on connect when the vector extension is missing.
+		return nil, fmt.Errorf("connect to database (did the migrations run?): %w", err)
 	}
 	return pool, nil
 }
@@ -79,7 +80,7 @@ func NewRouter(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, emb e
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		apperrors.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("POST /documents", ingest.Ingest)
 	mux.HandleFunc("GET /documents", list.List)

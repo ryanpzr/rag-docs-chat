@@ -1,20 +1,12 @@
 package apperrors
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
-)
 
-// WriteJSON writes v as a JSON response with the given status code.
-func WriteJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		slog.Error("encode response", "err", err)
-	}
-}
+	"github.com/ryanpzr/rag-docs-chat/pkg/httpjson"
+)
 
 // HandleError writes err as a JSON error response.
 // Client errors (4xx) expose their message. Server errors (5xx) and unknown
@@ -28,5 +20,5 @@ func HandleError(w http.ResponseWriter, r *http.Request, err error) {
 	if appErr.Code >= http.StatusInternalServerError {
 		slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 	}
-	WriteJSON(w, appErr.Code, map[string]string{"error": appErr.Message})
+	httpjson.Write(w, appErr.Code, map[string]string{"error": appErr.Message})
 }
