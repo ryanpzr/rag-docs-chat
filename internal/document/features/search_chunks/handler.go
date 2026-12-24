@@ -1,10 +1,12 @@
 package searchchunks
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/ryanpzr/rag-docs-chat/pkg/apperrors"
 	"github.com/ryanpzr/rag-docs-chat/pkg/httpjson"
@@ -22,7 +24,18 @@ func NewHandler(uc Usecase) *Handler {
 
 // Search handles POST /search with a JSON body.
 func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	if err != nil {
+		apperrors.HandleError(w, r, apperrors.NewBadRequest("invalid JSON body"))
+		return
+	}
+	// Checked here because encoding/json silently replaces invalid bytes.
+	if !utf8.Valid(body) {
+		apperrors.HandleError(w, r, apperrors.NewBadRequest("body must be valid UTF-8 text"))
+		return
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 
 	var req SearchRequest

@@ -188,7 +188,7 @@ probabilities, and even unrelated text often scores well above zero.
 | Field              | Required | Description                                                  |
 | ------------------ | -------- | ------------------------------------------------------------ |
 | `query`            | yes      | Question or text, up to 2000 characters                      |
-| `top_k`            | no       | Number of results, 1 to `SEARCH_MAX_TOP_K` (default 5)       |
+| `top_k`            | no       | Number of results, 1 to `SEARCH_MAX_TOP_K` (default `SEARCH_DEFAULT_TOP_K`) |
 | `document_ids`     | no       | Search only these documents (up to 100). Empty means all     |
 | `max_per_document` | no       | At most this many chunks from each document                  |
 
@@ -196,6 +196,10 @@ probabilities, and even unrelated text often scores well above zero.
 cap is applied to the nearest candidates only (10 per requested result, at most
 200), so that the HNSW index can still be used; a very dominant document can
 then leave fewer than `top_k` results.
+
+Without `document_ids` the search uses the HNSW index, which is approximate.
+With `document_ids` every chunk of those documents is compared, which is exact
+but gets slower as they grow.
 
 Errors are `400` (invalid body or field) or `502` (embeddings provider
 unavailable).

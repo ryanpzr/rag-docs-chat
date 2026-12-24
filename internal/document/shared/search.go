@@ -20,6 +20,9 @@ const (
 // SearchSimilar returns the chunks closest to params.Embedding by cosine
 // distance, closest first.
 //
+// Without DocumentIDs the search is approximate (HNSW index). With them it is
+// an exact scan of those documents.
+//
 // With MaxPerDocument set, the result is approximate: the cap is applied to a
 // limited pool of nearest candidates, so one very dominant document can leave
 // fewer than TopK results. Ranking the whole table per document would be exact,
@@ -64,13 +67,14 @@ func buildSearchQuery(params domain.SearchParams) (string, []any) {
 	}
 	args := []any{pgvector.NewVector(params.Embedding), limit}
 
-	filter := ""
+	filter, orderBy := "", orderByIndex
 	if len(params.DocumentIDs) > 0 {
 		args = append(args, params.DocumentIDs)
 		filter = fmt.Sprintf("WHERE document_id = ANY($%d)", len(args))
+		orderBy = orderByExact
 	}
 
-	query := fmt.Sprintf(nearestChunks, filter)
+	query := fmt.Sprintf(nearestChunks, filter, orderBy)
 	if params.MaxPerDocument == 0 {
 		return query + selectNearest, args
 	}

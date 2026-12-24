@@ -20,15 +20,15 @@ func TestBuildSearchQuery(t *testing.T) {
 		{
 			name:     "plain",
 			params:   domain.SearchParams{TopK: 5},
-			contains: []string{"ORDER BY distance", "LIMIT $2"},
+			contains: []string{"ORDER BY distance\n", "LIMIT $2"},
 			excludes: []string{"WHERE", "ROW_NUMBER", "%!"},
 			args:     []any{5},
 		},
 		{
 			name:     "document filter",
 			params:   domain.SearchParams{TopK: 5, DocumentIDs: ids},
-			contains: []string{"document_id = ANY($3)"},
-			excludes: []string{"ROW_NUMBER", "%!"},
+			contains: []string{"document_id = ANY($3)", "ORDER BY (embedding <=> $1) + 0"},
+			excludes: []string{"ORDER BY distance\n", "ROW_NUMBER", "%!"},
 			args:     []any{5, ids},
 		},
 		{
@@ -41,7 +41,7 @@ func TestBuildSearchQuery(t *testing.T) {
 		{
 			name:     "filter and cap",
 			params:   domain.SearchParams{TopK: 5, DocumentIDs: ids, MaxPerDocument: 2},
-			contains: []string{"document_id = ANY($3)", "position <= $4", "LIMIT $5"},
+			contains: []string{"document_id = ANY($3)", "ORDER BY (embedding <=> $1) + 0", "position <= $4", "LIMIT $5"},
 			excludes: []string{"%!"},
 			args:     []any{50, ids, 2, 5},
 		},

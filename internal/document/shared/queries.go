@@ -18,23 +18,32 @@ SELECT atttypmod
 FROM pg_attribute
 WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'`
 
-// By default an HNSW scan returns at most hnsw.ef_search (40) rows, and a
-// WHERE clause filters them afterwards. Iterative scans (pgvector 0.8+) keep
-// reading the index until the LIMIT is satisfied. relaxed_order may return
-// rows slightly out of order, so the outer queries sort again.
+// Unfiltered searches use the HNSW index. By default such a scan returns at
+// most hnsw.ef_search (40) rows, fewer than the candidate pool of a capped
+// search; iterative scans (pgvector 0.8+) keep reading the index, up to
+// hnsw.max_scan_tuples (20000). relaxed_order may return rows slightly out of
+// order, so the outer queries sort again.
 const enableIterativeScan = `SET LOCAL hnsw.iterative_scan = relaxed_order`
 
-// nearestChunks is completed by one of the selects below. The CTE orders by
-// the bare distance operator so that the HNSW index can be used; %s is an
-// optional WHERE clause.
+// nearestChunks is completed by one of the selects below. The first %s is an
+// optional WHERE clause and the second one the ORDER BY expression.
 const nearestChunks = `
 WITH nearest AS MATERIALIZED (
     SELECT id, document_id, chunk_index, content, embedding <=> $1 AS distance
     FROM chunks
     %s
-    ORDER BY distance
+    ORDER BY %s
     LIMIT $2
 )`
+
+// The ORDER BY of nearestChunks. Only the bare distance operator can use the
+// HNSW index. "+ 0" hides it, so the rows matched by a filter are all ranked
+// exactly: an index scan filters after the fact and can give up before
+// reaching the requested documents, returning too few results or none.
+const (
+	orderByIndex = `distance`
+	orderByExact = `(embedding <=> $1) + 0`
+)
 
 // "+ 0" forces Postgres 17+ to sort again instead of trusting the CTE order.
 const selectNearest = `

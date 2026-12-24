@@ -76,3 +76,13 @@ func TestHandler_UsecaseErrorIsMapped(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.JSONEq(t, `{"error":"query is required"}`, w.Body.String())
 }
+
+func TestHandler_InvalidUTF8(t *testing.T) {
+	uc := &fakeUsecase{}
+
+	w := post(uc, "{\"query\":\"caf\xe9\"}")
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.JSONEq(t, `{"error":"body must be valid UTF-8 text"}`, w.Body.String())
+	assert.Nil(t, uc.got, "usecase is not called")
+}
