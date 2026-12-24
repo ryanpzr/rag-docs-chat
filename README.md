@@ -7,8 +7,18 @@ A learning project that builds Retrieval-Augmented Generation step by step:
 1. **Ingestion** (done): upload a document, split it into chunks, embed each chunk and store it in Postgres + pgvector.
 2. Retrieval: top-K similarity search endpoint.
 3. Generation: answer questions with Claude using the retrieved chunks, with citations.
-4. Frontend: chat UI plus a panel showing the retrieved chunks and their scores.
+4. Frontend and async ingestion:
+   - chat UI plus a panel showing the retrieved chunks and their scores;
+   - asynchronous ingestion with the transactional outbox pattern: `POST /documents`
+     stores the document as `processing` and an outbox event in the same transaction,
+     then answers `202 Accepted`. A background worker claims pending events
+     (`FOR UPDATE SKIP LOCKED`), chunks and embeds the document, and marks it `ready`
+     or `failed`. Events survive restarts, processing is idempotent (at-least-once
+     delivery), and search only returns `ready` documents.
 5. Extras: hybrid search, reranking, streaming.
+
+Until phase 4, ingestion is synchronous: the upload waits for every chunk to be
+embedded. That is why `MAX_UPLOAD_BYTES` defaults to 1 MB.
 
 ## Stack
 
@@ -162,7 +172,7 @@ present). See [.env.example](.env.example).
 | ----------------------- | -------------------------------------------------------- | ----------------------------------- |
 | `HTTP_ADDR`             | `:8080`                                                  | API listen address                  |
 | `DATABASE_URL`          | `postgres://rag:rag@localhost:5433/rag?sslmode=disable`  | Postgres connection string          |
-| `MAX_UPLOAD_BYTES`      | `5242880`                                                | Largest accepted file (5 MB)        |
+| `MAX_UPLOAD_BYTES`      | `1048576`                                                | Largest accepted file (1 MB)        |
 | `CHUNK_SIZE`            | `1000`                                                   | Max characters per chunk            |
 | `CHUNK_OVERLAP`         | `200`                                                    | Characters shared by adjacent chunks |
 | `EMBEDDINGS_PROVIDER`   | `ollama`                                                 | Embeddings implementation           |
