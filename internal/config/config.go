@@ -36,7 +36,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		HTTPAddr:       getString("HTTP_ADDR", ":8080"),
 		DatabaseURL:    getString("DATABASE_URL", "postgres://rag:rag@localhost:5433/rag?sslmode=disable"),
-		MaxUploadBytes: int64(intVar("MAX_UPLOAD_BYTES", 5<<20)),
+		MaxUploadBytes: int64(intVar("MAX_UPLOAD_BYTES", 1<<20)),
 
 		ChunkSize:    intVar("CHUNK_SIZE", 1000),
 		ChunkOverlap: intVar("CHUNK_OVERLAP", 200),
