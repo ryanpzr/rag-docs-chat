@@ -20,6 +20,8 @@ type Repository interface {
 	CreateWithChunks(ctx context.Context, doc domain.Document, chunks []domain.Chunk) (domain.Document, error)
 	// ListSummaries returns every document with its chunk count, newest first.
 	ListSummaries(ctx context.Context) ([]domain.DocumentSummary, error)
+	// SearchSimilar returns the chunks closest to the query embedding.
+	SearchSimilar(ctx context.Context, params domain.SearchParams) ([]domain.ScoredChunk, error)
 	// EmbeddingDimensions returns the dimension of the chunks.embedding column.
 	EmbeddingDimensions(ctx context.Context) (int, error)
 }

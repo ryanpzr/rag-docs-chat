@@ -21,6 +21,9 @@ type Config struct {
 	EmbeddingsDimensions int
 	EmbeddingsBatchSize  int
 	OllamaURL            string
+
+	SearchDefaultTopK int
+	SearchMaxTopK     int
 }
 
 // Load reads the configuration from the environment, applying defaults that
@@ -46,6 +49,9 @@ func Load() (Config, error) {
 		EmbeddingsDimensions: intVar("EMBEDDINGS_DIMENSIONS", 768),
 		EmbeddingsBatchSize:  intVar("EMBEDDINGS_BATCH_SIZE", 32),
 		OllamaURL:            getString("OLLAMA_URL", "http://localhost:11434"),
+
+		SearchDefaultTopK: intVar("SEARCH_DEFAULT_TOP_K", 5),
+		SearchMaxTopK:     intVar("SEARCH_MAX_TOP_K", 20),
 	}
 	if cfg.MaxUploadBytes <= 0 {
 		errs = append(errs, errors.New("MAX_UPLOAD_BYTES must be positive"))
@@ -57,6 +63,9 @@ func Load() (Config, error) {
 	}
 	if cfg.EmbeddingsDimensions <= 0 {
 		errs = append(errs, errors.New("EMBEDDINGS_DIMENSIONS must be positive"))
+	}
+	if cfg.SearchDefaultTopK < 1 || cfg.SearchDefaultTopK > cfg.SearchMaxTopK {
+		errs = append(errs, errors.New("SEARCH_DEFAULT_TOP_K must be between 1 and SEARCH_MAX_TOP_K"))
 	}
 	return cfg, errors.Join(errs...)
 }

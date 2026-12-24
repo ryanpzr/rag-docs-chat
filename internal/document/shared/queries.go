@@ -17,3 +17,41 @@ const embeddingDimensions = `
 SELECT atttypmod
 FROM pg_attribute
 WHERE attrelid = 'chunks'::regclass AND attname = 'embedding'`
+
+// By default an HNSW scan returns at most hnsw.ef_search (40) rows, and a
+// WHERE clause filters them afterwards. Iterative scans (pgvector 0.8+) keep
+// reading the index until the LIMIT is satisfied. relaxed_order may return
+// rows slightly out of order, so the outer queries sort again.
+const enableIterativeScan = `SET LOCAL hnsw.iterative_scan = relaxed_order`
+
+// nearestChunks is completed by one of the selects below. The CTE orders by
+// the bare distance operator so that the HNSW index can be used; %s is an
+// optional WHERE clause.
+const nearestChunks = `
+WITH nearest AS MATERIALIZED (
+    SELECT id, document_id, chunk_index, content, embedding <=> $1 AS distance
+    FROM chunks
+    %s
+    ORDER BY distance
+    LIMIT $2
+)`
+
+// "+ 0" forces Postgres 17+ to sort again instead of trusting the CTE order.
+const selectNearest = `
+SELECT n.id, n.document_id, d.filename, n.chunk_index, n.content, 1 - n.distance AS score
+FROM nearest n
+JOIN documents d ON d.id = n.document_id
+ORDER BY n.distance + 0, n.id`
+
+// The placeholders are the per-document cap and the number of results.
+const selectNearestPerDocument = `,
+ranked AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY document_id ORDER BY distance, id) AS position
+    FROM nearest
+)
+SELECT r.id, r.document_id, d.filename, r.chunk_index, r.content, 1 - r.distance AS score
+FROM ranked r
+JOIN documents d ON d.id = r.document_id
+WHERE r.position <= $%d
+ORDER BY r.distance + 0, r.id
+LIMIT $%d`
