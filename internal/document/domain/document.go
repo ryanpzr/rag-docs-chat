@@ -26,3 +26,24 @@ type DocumentSummary struct {
 	ChunkCount int
 	CreatedAt  time.Time
 }
+
+// SearchParams describes a similarity search over the stored chunks.
+type SearchParams struct {
+	Embedding []float32
+	TopK      int
+	// DocumentIDs restricts the search to these documents. Empty means all.
+	DocumentIDs []int64
+	// MaxPerDocument caps the chunks returned per document. 0 means no cap.
+	MaxPerDocument int
+}
+
+// ScoredChunk is a chunk found by a similarity search.
+type ScoredChunk struct {
+	ChunkID    int64
+	DocumentID int64
+	Filename   string
+	ChunkIndex int
+	Content    string
+	// Score is the cosine similarity to the query: higher is closer.
+	Score float64
+}

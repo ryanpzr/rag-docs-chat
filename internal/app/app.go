@@ -13,6 +13,7 @@ import (
 	"github.com/ryanpzr/rag-docs-chat/internal/config"
 	ingestdocument "github.com/ryanpzr/rag-docs-chat/internal/document/features/ingest_document"
 	listdocuments "github.com/ryanpzr/rag-docs-chat/internal/document/features/list_documents"
+	searchchunks "github.com/ryanpzr/rag-docs-chat/internal/document/features/search_chunks"
 	"github.com/ryanpzr/rag-docs-chat/internal/document/shared"
 	"github.com/ryanpzr/rag-docs-chat/pkg/chunker"
 	"github.com/ryanpzr/rag-docs-chat/pkg/embedder"
@@ -77,6 +78,10 @@ func NewRouter(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, emb e
 	ingest := ingestdocument.NewHandler(
 		ingestdocument.NewUsecase(repo, emb, ch, cfg.MaxUploadBytes), cfg.MaxUploadBytes)
 	list := listdocuments.NewHandler(listdocuments.NewUsecase(repo))
+	search := searchchunks.NewHandler(searchchunks.NewUsecase(repo, emb, searchchunks.Limits{
+		DefaultTopK: cfg.SearchDefaultTopK,
+		MaxTopK:     cfg.SearchMaxTopK,
+	}))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
@@ -84,5 +89,6 @@ func NewRouter(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, emb e
 	})
 	mux.HandleFunc("POST /documents", ingest.Ingest)
 	mux.HandleFunc("GET /documents", list.List)
+	mux.HandleFunc("POST /search", search.Search)
 	return mux, nil
 }

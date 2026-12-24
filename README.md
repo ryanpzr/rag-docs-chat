@@ -5,7 +5,7 @@ RAG: ask questions about your documents (Go + pgvector + Claude).
 A learning project that builds Retrieval-Augmented Generation step by step:
 
 1. **Ingestion** (done): upload a document, split it into chunks, embed each chunk and store it in Postgres + pgvector.
-2. Retrieval: top-K similarity search endpoint.
+2. **Retrieval** (done): `POST /search` returns the top-K most similar chunks with their scores.
 3. Generation: answer questions with Claude using the retrieved chunks, with citations.
 4. Frontend and async ingestion:
    - chat UI plus a panel showing the retrieved chunks and their scores;
@@ -45,6 +45,7 @@ internal/document/
   features/
     ingest_document/         POST /documents: handler -> usecase
     list_documents/          GET /documents:  handler -> usecase
+    search_chunks/           POST /search:    handler -> usecase
 pkg/chunker/                 text splitting with overlap
 pkg/embedder/                Embedder interface + ollama implementation
 pkg/apperrors/               errors with HTTP status, error-to-response mapping
@@ -156,6 +157,53 @@ curl http://localhost:8080/documents
 }
 ```
 
+### Search
+
+```bash
+curl http://localhost:8080/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "which fruit has potassium?", "top_k": 3}'
+```
+
+```json
+{
+  "results": [
+    {
+      "chunk_id": 11,
+      "document_id": 2,
+      "filename": "fruits.txt",
+      "chunk_index": 0,
+      "content": "Bananas are yellow fruit rich in potassium.",
+      "score": 0.73
+    }
+  ]
+}
+```
+
+The query is embedded with the same model as the documents, and the closest
+chunks come back first. `score` is the cosine similarity (`1 - cosine
+distance`): higher means closer in meaning. Scores are relative, not
+probabilities, and even unrelated text often scores well above zero.
+
+| Field              | Required | Description                                                  |
+| ------------------ | -------- | ------------------------------------------------------------ |
+| `query`            | yes      | Question or text, up to 2000 characters                      |
+| `top_k`            | no       | Number of results, 1 to `SEARCH_MAX_TOP_K` (default `SEARCH_DEFAULT_TOP_K`) |
+| `document_ids`     | no       | Search only these documents (up to 100). Empty means all     |
+| `max_per_document` | no       | At most this many chunks from each document                  |
+
+`max_per_document` keeps one large document from filling the whole result. The
+cap is applied to the nearest candidates only (10 per requested result, at most
+200), so that the HNSW index can still be used; a very dominant document can
+then leave fewer than `top_k` results.
+
+Without `document_ids` the search uses the HNSW index, which is approximate.
+With `document_ids` every chunk of those documents is compared, which is exact
+but gets slower as they grow.
+
+Errors are `400` (invalid body or field) or `502` (embeddings provider
+unavailable).
+
 ### Inspect the stored chunks
 
 ```bash
@@ -180,6 +228,8 @@ present). See [.env.example](.env.example).
 | `EMBEDDINGS_DIMENSIONS` | `768`                                                    | Must match `chunks.embedding`       |
 | `EMBEDDINGS_BATCH_SIZE` | `32`                                                     | Chunks per embeddings request       |
 | `OLLAMA_URL`            | `http://localhost:11434`                                 | Ollama server                       |
+| `SEARCH_DEFAULT_TOP_K`  | `5`                                                      | Results when `top_k` is omitted     |
+| `SEARCH_MAX_TOP_K`      | `20`                                                     | Largest accepted `top_k`            |
 
 ## Tests
 
@@ -187,8 +237,8 @@ present). See [.env.example](.env.example).
 go test ./...
 ```
 
-Unit tests cover the chunker, the ingestion usecase (with fake embedder and
-repository) and the Ollama client (with a fake HTTP server).
+Unit tests cover the chunker, the usecases and handlers (with fake embedder and
+repository), the search query builder and the Ollama client (with a fake HTTP server).
 
 ## License
 
